@@ -1,5 +1,5 @@
 /* Caché de recursos estáticos del comparador. Nunca devuelve HTML en lugar de JSON/JS. */
-const CACHE_NAME = 'piramides-poblacionales-v10';
+const CACHE_NAME = 'piramides-poblacionales-v11';
 const CORE_ASSETS = [
   './',
   './index.html',

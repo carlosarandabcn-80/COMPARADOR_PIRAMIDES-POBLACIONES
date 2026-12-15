@@ -126,11 +126,13 @@ async function load(side){
  const button=f.querySelector('button[type=submit]');button.setAttribute('aria-disabled','true');
  setStatus(side,provider==='idescat'?'Cargando la copia oficial de Idescat · '+year+'…':
   'Consultando '+(provider==='ine'?'INE':'Eurostat')+' · '+year+'…');
+ let ineRequestUrl;
  try{
   let dataset;
   if(provider==='eurostat')dataset=fromEurostat(await (eurostatArchives.get(place) || getJSON(eurostatURL(place,year),35000,controller.signal)),place,year);
   else if(provider==='ine'){
-   const json=await getJSON(ineTerritoryURL(place,year),90000,controller.signal);
+   ineRequestUrl=ineTerritoryURL(place,year);
+   const json=await getJSON(ineRequestUrl,90000,controller.signal);
    dataset=place==='ES'?parseINE(json,year):parseINETerritory(json,place,year);
   }
   else dataset=parseIdescatSnapshot(await getJSON('./data/idescat-municipios-2025.json',15000,controller.signal),place,year);
@@ -141,6 +143,14 @@ async function load(side){
    const reason=error.name==='AbortError'?'La consulta ha superado el tiempo disponible':
     error instanceof TypeError?'La fuente no responde desde este navegador':error.message.replace(/\.+$/,'');
    setStatus(side,'No se han podido obtener datos válidos. '+reason+'. Comprueba la fuente y vuelve a intentarlo.',true);
+   if(ineRequestUrl){
+    const link=document.createElement('a');
+    link.href=ineRequestUrl;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.textContent='Abrir los datos del INE para '+INE_PLACES[place]+' ('+year+', JSON, nueva pestaña)';
+    $('status'+side).append(' ',link);
+   }
   }
  }finally{if(revision===state.revision[side]){state.controllers[side]=null;button.removeAttribute('aria-disabled');}}
 }
