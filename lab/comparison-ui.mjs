@@ -1,4 +1,4 @@
-import {COUNTRIES,indicators,status,describe,compare,eurostatURL,fromEurostat,parseINE,INE_TERRITORIES,ineTerritoryURL,parseINETerritory,IDESCAT_TERRITORIES,parseIdescatSnapshot} from './comparison-core.mjs';
+import {check,COUNTRIES,indicators,status,describe,compare,eurostatURL,fromEurostat,parseINE,INE_TERRITORIES,ineTerritoryURL,parseINETerritory,IDESCAT_TERRITORIES,parseIdescatSnapshot} from './comparison-core.mjs';
 import {MODELS} from './morphology.mjs';
 import {academicComparison,compareCohorts,comparisonContext,signed} from './academic-reading.mjs';
 const $=id=>document.getElementById(id),format=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}),n=x=>x===null?'No calculable':format.format(x);
@@ -132,8 +132,20 @@ async function load(side){
   if(provider==='eurostat')dataset=fromEurostat(await (eurostatArchives.get(place) || getJSON(eurostatURL(place,year),35000,controller.signal)),place,year);
   else if(provider==='ine'){
    ineRequestUrl=ineTerritoryURL(place,year);
-   const json=await getJSON(ineRequestUrl,90000,controller.signal);
-   dataset=place==='ES'?parseINE(json,year):parseINETerritory(json,place,year);
+   let rows;
+   try{
+    rows=await getJSON(ineRequestUrl,10000,controller.signal);
+   }catch(error){
+    if(controller.signal.aborted)throw error;
+    const snapshot=await getJSON('./data/ine-piramides.json',15000,controller.signal);
+    const saved=snapshot.series?.[place+'-'+year];
+    if(saved?.meta?.provider!=='INE'||saved.meta.apiUrl!==ineRequestUrl||
+       saved.meta.place!==INE_PLACES[place]||saved.meta.year!==year)throw error;
+    dataset=check(saved);
+    dataset.meta.note+=' Copia del INE descargada el '+snapshot.retrieved+'.';
+    dataset.meta.updatedAt='Copia consultada el '+snapshot.retrieved;
+   }
+   if(!dataset)dataset=place==='ES'?parseINE(rows,year):parseINETerritory(rows,place,year);
   }
   else dataset=parseIdescatSnapshot(await getJSON('./data/idescat-municipios-2025.json',15000,controller.signal),place,year);
   if(revision!==state.revision[side])return;

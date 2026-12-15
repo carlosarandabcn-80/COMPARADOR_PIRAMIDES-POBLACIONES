@@ -49,6 +49,19 @@ test('tipologías docentes, dos pirámides reales y comparación',async({page})=
  await expect(page.locator('#chartA')).toContainText('Efectivos');
  await page.locator('#swap').click();await expect(page.locator('#analyze')).toBeEnabled();
 });
+test('el bloqueo de la API del INE conserva la comparación inicial y la selección territorial',async({page})=>{
+ await page.route('**/servicios.ine.es/**',route=>route.abort('failed'));
+ await page.route('**/ec.europa.eu/eurostat/api/**',route=>route.fulfill({json:eurostatFixture(route.request().url())}));
+ await page.goto('/');
+ await expect(page.locator('#metaA')).toContainText('Copia del INE descargada');
+ await expect(page.locator('#tableA tbody tr')).toHaveCount(18);
+ await expect(page.locator('#analyze')).toBeEnabled();
+ await page.locator('#formA [name=place]').selectOption('AN');
+ await page.locator('#formA button').click();
+ await expect(page.locator('#metaA')).toContainText('Andalucía');
+ await expect(page.locator('#metaA')).toContainText('2026');
+ await expect(page.locator('#tableA tbody tr')).toHaveCount(18);
+});
 test('una fuente inaccesible produce un error y no inventa datos',async({page})=>{
  await page.route('**/ec.europa.eu/eurostat/api/**',route=>route.fulfill({status:503,body:'Unavailable'}));
  await page.goto('/');await page.locator('#formB button').click();
