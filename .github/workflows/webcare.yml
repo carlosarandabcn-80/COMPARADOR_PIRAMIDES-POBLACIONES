@@ -1,0 +1,37 @@
+name: Verificación Webcare
+on:
+  push:
+    branches: [webcare/mantenimiento-20261227]
+permissions:
+  contents: read
+jobs:
+  comprobar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verificar la rama sin desplegar
+        run: |
+          node --test tests/comparison.test.mjs
+          set -euo pipefail
+          npm install --ignore-scripts --no-save --no-audit @playwright/test@1.62.1 @axe-core/playwright@4.10.2
+          echo "export default {testDir:'./tests',use:{baseURL:'http://localhost:8111',channel:'chrome'},webServer:{command:'python3 -m http.server 8111 --bind 127.0.0.1',url:'http://localhost:8111'}}" > webcare.config.mjs
+          mkdir -p tests
+          cat > tests/webcare.spec.mjs <<'TEST'
+          import {test,expect} from '@playwright/test';
+          test('Recarga sin red y datos municipales locales',async({page,context})=>{
+            await page.goto('/');
+            await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready});
+            await page.waitForFunction(()=>navigator.serviceWorker.controller);
+            await context.setOffline(true);
+            await page.reload();
+            await page.locator('#formA [name=provider]').selectOption('idescat');
+            await page.locator('#formA [name=place]').selectOption('BCN_M');
+            await page.locator('#formA button').click();
+            await expect(page.locator('#statsA')).toContainText('1.713.247');
+            await expect(page.locator('#tableA tbody tr')).toHaveCount(18);
+          });
+          TEST
+          ./node_modules/.bin/playwright test -c webcare.config.mjs --workers=2 --reporter=list
